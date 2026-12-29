@@ -94,7 +94,9 @@ When `ENCRYPTION_KEY` is set, the backup archive is encrypted with AES-256-CBC u
 - On OSC the job schema (`eyevinn-gitea-backuper`) exposes `Operation, GiteaUrl, GiteaToken, S3Endpoint, S3Bucket, S3ObjectKey, S3AccessKey, S3SecretKey, S3Region, EncryptionKey` and not `RESTORE_OVERWRITE_EXISTING`, so the default (never overwrite) applies. To reset one repo to the snapshot, delete that repo in Gitea and run the restore, which recreates it.
 - Repository visibility is restored from the backup metadata (`private` in `repos/<owner>/<repo>.meta.json`). A repo without readable metadata is created private and a `WARN: no visibility metadata for <owner>/<repo>, creating it private` line is printed. Repos that already exist are not changed.
 - Users restored from backup are created with a random password and `must_change_password: true`.
-- The built-in `oscadmin` user is skipped during user restore.
+- The built-in `oscadmin` user is skipped during user restore only when the target already has it; otherwise it is created like any other user.
+- A backed-up email address without a dot after the `@` (or without an `@`), such as `oscadmin@localhost`, is replaced with `<username>@osaas.local`, because Gitea 1.25 refuses to create a user with it. A `WARN:` line names the user. This also applies to backups taken earlier.
+- When creating a user answers 422 or 409, the job asks the target whether the user exists (`GET /api/v1/users/<name>`). The user is skipped only if the answer is 200; otherwise it counts as a failed user create.
 - Org repositories are created under their original organisation; user repositories fall back to the `oscadmin` user if the owner org/user does not exist yet.
 
 ## Failure text

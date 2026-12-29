@@ -282,6 +282,12 @@ restore() {
         fi
       fi
 
+      # Gitea 1.25 refuses an address without a dot in the domain (oscadmin@localhost).
+      if [[ "$email" != *@*.* ]]; then
+        echo "WARN: the email address of user ${username} has no dotted domain, using ${username}@osaas.local"
+        email="${username}@osaas.local"
+      fi
+
       echo "Creating user: ${username}"
       http_code=$(curl -s -o /dev/null -w "%{http_code}" \
         -X POST \
@@ -299,11 +305,20 @@ restore() {
           \"login_name\": \"${username}\"
         }")
 
-      if [ "$http_code" = "422" ] || [ "$http_code" = "409" ]; then
-        echo "User ${username} already exists, skipping"
-      elif [ "$http_code" != "201" ]; then
-        restore_error "Failed to create user ${username} (HTTP ${http_code})"
-        restore_failed=1
+      if [ "$http_code" != "201" ]; then
+        # 422 and 409 also cover refusals other than "already exists": ask the target.
+        exists_code=""
+        if [ "$http_code" = "422" ] || [ "$http_code" = "409" ]; then
+          exists_code=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "Authorization: Bearer ${GITEA_TOKEN}" \
+            "${GITEA_URL}/api/v1/users/${username}")
+        fi
+        if [ "$exists_code" = "200" ]; then
+          echo "User ${username} already exists, skipping"
+        else
+          restore_error "Failed to create user ${username} (HTTP ${http_code})"
+          restore_failed=1
+        fi
       fi
     done
   fi
