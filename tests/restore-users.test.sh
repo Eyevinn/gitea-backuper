@@ -32,7 +32,7 @@ new_env() {
   tar -czf "$WORK/fixture.tar.gz" -C "$WORK/fx" repos meta
   export MC_FIXTURE="$WORK/fixture.tar.gz"
   # EXISTING: users the target has. CREATE_MAP: "user=code ..." forces a create answer.
-  export EXISTING="" CREATE_MAP="" LOOKUP_FAIL=""
+  export EXISTING="" CREATE_MAP="" LOOKUP_FAIL="" NO_READ_USER=0
 
   cat > "$STUBS/mc" <<'STUB'
 #!/bin/bash
@@ -63,8 +63,14 @@ has_user() {
 }
 code=201
 case "$method $url" in
+  # needs the read:user scope
   "GET "*/api/v1/users/*)
-    name="${url##*/}"
+    if [ "$NO_READ_USER" = 1 ]; then code=403
+    else has_user "${url##*/}" && code=200 || code=404
+    fi ;;
+  # needs the admin scope only
+  "GET "*/api/v1/admin/users/*/orgs)
+    name="${url%/orgs}"; name="${name##*/}"
     [ "$name" = "$LOOKUP_FAIL" ] && { printf '000'; exit 7; }
     has_user "$name" && code=200 || code=404 ;;
   "GET "*/api/v1/orgs/acme) code=200 ;;
@@ -159,6 +165,16 @@ expect "oscadmin skipped" has "Skipping built-in user: oscadmin"
 expect "oscadmin not created" not_logged 'CREATE oscadmin'
 expect "422 user skipped" has "User alice already exists, skipping"
 expect "409 user skipped" has "User bob already exists, skipping"
+expect "no ERROR" lines_is '^ERROR:' 0
+expect "Restore completed last" last_is "Restore completed"
+
+echo "U7 admin token without read:user: existing users are still skipped"
+new_env '[{"login":"oscadmin","email":"oscadmin@localhost"},
+ {"login":"alice","email":"alice@example.test"}]'
+EXISTING="oscadmin alice"; NO_READ_USER=1; run_restore
+expect "exit 0" rc_is 0
+expect "oscadmin skipped" has "User oscadmin already exists, skipping"
+expect "alice skipped" has "User alice already exists, skipping"
 expect "no ERROR" lines_is '^ERROR:' 0
 expect "Restore completed last" last_is "Restore completed"
 

@@ -96,7 +96,7 @@ When `ENCRYPTION_KEY` is set, the backup archive is encrypted with AES-256-CBC u
 - Users restored from backup are created with a random password and `must_change_password: true`.
 - The built-in `oscadmin` user is skipped during user restore only when the target already has it; otherwise it is created like any other user.
 - A backed-up email address without a dot after the `@` (or without an `@`), such as `oscadmin@localhost`, is replaced with `<username>@osaas.local`, because Gitea 1.25 refuses to create a user with it. A `WARN:` line names the user. This also applies to backups taken earlier.
-- When creating a user answers 422 or 409, the job asks the target whether the user exists (`GET /api/v1/users/<name>`). The user is skipped only if the answer is 200; otherwise it counts as a failed user create.
+- When creating a user answers 422 or 409, the job asks the target whether the user exists (`GET /api/v1/admin/users/<name>/orgs`, which needs only the admin scope, not `read:user`). The user is skipped only if the answer is 200; otherwise it counts as a failed user create.
 - Org repositories are created under their original organisation; user repositories fall back to the `oscadmin` user if the owner org/user does not exist yet.
 
 ## Failure text

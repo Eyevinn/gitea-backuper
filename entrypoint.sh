@@ -307,11 +307,13 @@ restore() {
 
       if [ "$http_code" != "201" ]; then
         # 422 and 409 also cover refusals other than "already exists": ask the target.
+        # Use an admin route: /users/<name> needs the read:user scope, which an
+        # admin token may lack. The create above already proves admin scope.
         exists_code=""
         if [ "$http_code" = "422" ] || [ "$http_code" = "409" ]; then
           exists_code=$(curl -s -o /dev/null -w "%{http_code}" \
             -H "Authorization: Bearer ${GITEA_TOKEN}" \
-            "${GITEA_URL}/api/v1/users/${username}")
+            "${GITEA_URL}/api/v1/admin/users/${username}/orgs")
         fi
         if [ "$exists_code" = "200" ]; then
           echo "User ${username} already exists, skipping"
